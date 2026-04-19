@@ -1,0 +1,14 @@
+{
+  "name": "minhasfinancas-web-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Testes unitários do frontend com Vitest",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.1",
+    "typescript": "~5.9.3"
+  }
+}

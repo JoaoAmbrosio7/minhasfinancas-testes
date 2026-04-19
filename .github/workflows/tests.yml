@@ -1,0 +1,102 @@
+name: Testes Automatizados — Minhas Finanças
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  # -----------------------------------------------------------------------
+  # Testes Unitários e de Integração (.NET)
+  # -----------------------------------------------------------------------
+  backend-tests:
+    name: Backend — Unitários e Integração
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Restaurar dependências — Testes Unitários
+        run: dotnet restore tests/MinhasFinancas.Tests.Unit/MinhasFinancas.Tests.Unit.csproj
+        working-directory: ExameDesenvolvedorDeTestes
+
+      - name: Rodar Testes Unitários
+        run: dotnet test tests/MinhasFinancas.Tests.Unit/MinhasFinancas.Tests.Unit.csproj --no-restore --verbosity normal
+        working-directory: ExameDesenvolvedorDeTestes
+
+      - name: Restaurar dependências — Testes de Integração
+        run: dotnet restore tests/MinhasFinancas.Tests.Integration/MinhasFinancas.Tests.Integration.csproj
+        working-directory: ExameDesenvolvedorDeTestes
+
+      - name: Rodar Testes de Integração
+        run: dotnet test tests/MinhasFinancas.Tests.Integration/MinhasFinancas.Tests.Integration.csproj --no-restore --verbosity normal
+        working-directory: ExameDesenvolvedorDeTestes
+
+  # -----------------------------------------------------------------------
+  # Testes E2E (Playwright)
+  # -----------------------------------------------------------------------
+  e2e-tests:
+    name: E2E — Playwright
+    runs-on: ubuntu-latest
+    needs: backend-tests
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Configurar Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Instalar dependências do frontend
+        run: bun install
+        working-directory: ExameDesenvolvedorDeTestes/ExameDesenvolvedorDeTestes/web
+
+      - name: Instalar dependências E2E
+        run: npm install
+        working-directory: ExameDesenvolvedorDeTestes/tests/e2e
+
+      - name: Instalar browsers do Playwright
+        run: npx playwright install --with-deps chromium
+        working-directory: ExameDesenvolvedorDeTestes/tests/e2e
+
+      - name: Subir a API em background
+        run: dotnet run --project ExameDesenvolvedorDeTestes/ExameDesenvolvedorDeTestes/api/MinhasFinancas.API/MinhasFinancas.API.csproj &
+        working-directory: ExameDesenvolvedorDeTestes
+
+      - name: Subir o frontend em background
+        run: bun run dev &
+        working-directory: ExameDesenvolvedorDeTestes/ExameDesenvolvedorDeTestes/web
+
+      - name: Aguardar serviços subirem
+        run: |
+          npx wait-on http://localhost:5000/swagger/index.html --timeout 60000
+          npx wait-on http://localhost:5173 --timeout 60000
+
+      - name: Rodar testes E2E
+        run: npm test
+        working-directory: ExameDesenvolvedorDeTestes/tests/e2e
+
+      - name: Upload do relatório Playwright
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: ExameDesenvolvedorDeTestes/tests/e2e/playwright-report/
+          retention-days: 7
